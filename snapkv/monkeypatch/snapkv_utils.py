@@ -4,6 +4,9 @@ import time
 import torch.nn.functional as F
 import torch.nn as nn
 import math
+import logging
+
+logger = logging.getLogger(__name__)
 
 # perform qk calculation and get indices
 # this version will not update in inference mode
@@ -22,6 +25,7 @@ def repeat_kv(hidden_states: torch.Tensor, n_rep: int) -> torch.Tensor:
 
 class SnapKVCluster():
     def __init__(self, window_size = 64, max_capacity_prompt = 256 + 64, kernel_size = 5, pooling = 'avgpool'):
+        logger.debug("SnapKVCluster initialized")
         self.window_size = window_size
         self.max_capacity_prompt = max_capacity_prompt
         assert self.max_capacity_prompt - self.window_size > 0
@@ -29,6 +33,7 @@ class SnapKVCluster():
         self.pooling = pooling
 
     def reset(self, window_size = 64, max_capacity_prompt = 256 + 64, kernel_size = 5, pooling = 'avgpool'):
+        logger.debug("SnapKVCluster reset called")
         self.window_size = window_size
         self.max_capacity_prompt = max_capacity_prompt
         assert self.max_capacity_prompt - self.window_size > 0
@@ -36,6 +41,9 @@ class SnapKVCluster():
         self.pooling = pooling
 
     def update_kv(self, key_states, query_states, value_states, attention_mask, num_key_value_groups):
+        logger.debug("SnapKVCluster update_kv called")
+        logger.debug(f"Key states shape: {key_states.shape}")
+
         # check if prefix phase
         assert key_states.shape[-2] == query_states.shape[-2]
         bsz, num_heads, q_len, head_dim = query_states.shape
@@ -67,21 +75,24 @@ class SnapKVCluster():
             v_cur = value_states[:, :, -self.window_size:, :]
             key_states = torch.cat([k_past_compress, k_cur], dim = 2)
             value_states = torch.cat([v_past_compress, v_cur], dim = 2)
+            logger.debug(f"Compressed key states shape: {key_states.shape}")
             return key_states, value_states
 
 def init_snapkv(self):
     if not hasattr(self, "kv_cluster"):
         if not hasattr(self.config, 'window_size'):
-            self.config.window_size = 32
+            # self.config.window_size = 32
+            self.config.window_size = 2
         if not hasattr(self.config, 'max_capacity_prompt'):
-            self.config.max_capacity_prompt = 2048
+            # self.config.max_capacity_prompt = 2048
+            self.config.max_capacity_prompt = 32
         if not hasattr(self.config, 'kernel_size'):
             self.config.kernel_size = 5
         if not hasattr(self.config, 'pooling'):
             self.config.pooling = 'avgpool'
-    self.kv_cluster = SnapKVCluster( 
-        window_size = self.config.window_size, 
-        max_capacity_prompt = self.config.max_capacity_prompt, 
-        kernel_size = self.config.kernel_size,
-        pooling = self.config.pooling
-        )
+        self.kv_cluster = SnapKVCluster( 
+            window_size = self.config.window_size, 
+            max_capacity_prompt = self.config.max_capacity_prompt, 
+            kernel_size = self.config.kernel_size,
+            pooling = self.config.pooling
+            )

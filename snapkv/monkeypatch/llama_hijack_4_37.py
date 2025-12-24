@@ -138,6 +138,7 @@ def llama_flash_attn2_forward(
 def prepare_inputs_for_generation_llama(
     self, input_ids, past_key_values=None, attention_mask=None, inputs_embeds=None, **kwargs
 ):
+    # logger.debug("prepare_inputs_for_generation_llama called")
     if past_key_values is None: # [SnapKV]
         for layer in self.model.layers:
             layer.self_attn.kv_seq_len = 0
